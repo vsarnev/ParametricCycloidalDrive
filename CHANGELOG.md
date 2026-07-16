@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+- **Explicit failure messages.** The create dialog now disables OK and shows a
+  red reason (odd-ratio / geometry) as you type; auto-update and the manual
+  Update button pop a message explaining *why* a change was skipped instead of
+  failing silently.
+- **Live-preview toggle** (checkbox in the create dialog) to disable the preview
+  on weaker machines.
+
 ## 0.6.0
 - **Mesh clearance parameter** (`clearance`) for printed fit — generates the
   profile as if the ring pins were `clearance` larger, so the real pins run with

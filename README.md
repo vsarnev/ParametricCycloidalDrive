@@ -80,8 +80,12 @@ document. Defaults were chosen to match a typical cycloidal-reducer parameter se
 | `discGap`           | `1 mm`                                        | `1 mm`   | Axial gap between stacked discs |
 | `pointsPerLobe`     | `12`                                          | `12`     | Spline points per lobe (total = this × lobes). 12 is smooth & fast |
 
-Plus a **Number of cycloid discs** spinner (1–6) and the two part checkboxes.
-The dialog shows a **live viewport preview** that updates as you change values.
+Plus a **Number of cycloid discs** spinner (1–6), the two part checkboxes, and a
+**Live preview** toggle. The dialog shows a live viewport preview that updates as
+you change values (uncheck **Live preview** to disable it on weaker machines),
+and an invalid entry disables OK with a red message explaining why. When a
+parameter change can't be applied to an existing disc, a message says why rather
+than failing silently.
 
 Two checkboxes on the dialog — **Also generate ring pins** and **Also generate
 output rollers** — build those parts as their own components (see below). The
@@ -207,7 +211,7 @@ feature, so the link to your user parameters survives save/reload.
 
 ## Status — what's verified, what needs testing
 
-**v0.6.** Being upfront, because it matters:
+**v0.7.** Being upfront, because it matters:
 
 * ✅ **Core generation works in Fusion** — confirmed by you: single disc, disc +
   ring pins + output rollers all generate and mesh correctly.

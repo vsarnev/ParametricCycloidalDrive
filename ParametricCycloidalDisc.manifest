@@ -6,7 +6,7 @@
     "description": {
         "": "Adds a parametric Cycloidal Disc custom feature that lives in the timeline and recomputes automatically when its driving user parameters change."
     },
-    "version": "0.6.0",
+    "version": "0.7.0",
     "runOnStartup": true,
     "supportedOS": "windows|mac",
     "editEnabled": false

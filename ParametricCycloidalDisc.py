@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.6)
+Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.7)
 =============================================================
 
 Creates a cycloidal-drive disc that **updates automatically when its driving
@@ -63,6 +63,8 @@ ATTR_DISC_INDEX = 'discIndex'
 ATTR_NUM_DISCS = 'numDiscs'
 DISC_COMP_NAME = 'Cycloidal Disc'
 MAX_DISCS = 6
+PREVIEW_INPUT_ID = 'enablePreview'
+STATUS_INPUT_ID = 'statusMsg'
 
 # key, label, unit ('' == unit-less), default preferred expression, fallback
 PARAM_SPECS = [
@@ -395,39 +397,60 @@ def _swap_body(baseFeat, newBody):
 
 def _regenerate(design, force=False):
     """Rebuild the disc — and any generated pins/rollers — from the current
-    parameter values. Returns True if anything rebuilt."""
+    parameter values.
+
+    Returns ``(rebuilt, error)``: ``rebuilt`` is True if geometry was updated;
+    ``error`` is a human-readable reason string when a change was attempted but
+    could not be applied (invalid values or a build failure), else None. On any
+    failure the current signature is recorded so we don't retry — and re-notify —
+    the same bad values every subsequent command.
+    """
     global _last_signature, _cached_exprs
 
     discFeats = _find_all_parts(design, PART_DISC)
     if not discFeats:
         _cached_exprs = None
-        return False
+        return (False, None)
 
     exprs = _read_exprs(discFeats[0])
     _cached_exprs = exprs
-    vals = _eval_all(design, exprs)
+    try:
+        vals = _eval_all(design, exprs)
+    except Exception as e:
+        return (False, 'Could not evaluate the cycloid parameters: %s' % e)
     sig = _signature(vals)
 
     if not force and sig == _last_signature:
-        return False
+        return (False, None)
 
-    # Every disc in the stack (each knows its index + the total count).
-    n_stack = _int_attr(discFeats[0], ATTR_NUM_DISCS, 1)
-    for feat in discFeats:
-        k = _int_attr(feat, ATTR_DISC_INDEX, 0)
-        n = _int_attr(feat, ATTR_NUM_DISCS, n_stack)
-        _swap_body(feat, build_disc_body(feat.parentComponent, vals, k, n))
+    ok, msg = _validate(vals)
+    if not ok:
+        _last_signature = sig      # processed; wait for the next change
+        return (False, msg)
 
-    # Optional parts, rebuilt only if they were generated (span the stack).
-    for part, (builder, _name) in _PART_BUILDERS.items():
-        feat = _find_part(design, part)
-        if feat is not None:
-            body = builder(vals, n_stack)
-            if body is not None:
-                _swap_body(feat, body)
+    try:
+        # Every disc in the stack (each knows its index + the total count).
+        n_stack = _int_attr(discFeats[0], ATTR_NUM_DISCS, 1)
+        for feat in discFeats:
+            k = _int_attr(feat, ATTR_DISC_INDEX, 0)
+            n = _int_attr(feat, ATTR_NUM_DISCS, n_stack)
+            _swap_body(feat, build_disc_body(feat.parentComponent, vals, k, n))
+
+        # Optional parts, rebuilt only if they were generated (span the stack).
+        for part, (builder, _name) in _PART_BUILDERS.items():
+            feat = _find_part(design, part)
+            if feat is not None:
+                body = builder(vals, n_stack)
+                if body is not None:
+                    _swap_body(feat, body)
+    except Exception as e:
+        _last_signature = sig
+        _log_error('regenerate', traceback.format_exc())
+        return (False, 'Cycloidal disc rebuild failed: %s'
+                % (str(e) or type(e).__name__))
 
     _last_signature = sig
-    return True
+    return (True, None)
 
 
 # ===========================================================================
@@ -469,6 +492,28 @@ def _dialog_vals(design, inputs):
     return exprs, _eval_all(design, exprs)
 
 
+def _dialog_validate(design, inputs):
+    """(ok, message) for the current dialog state — tolerant of half-typed
+    expressions while the user is editing."""
+    try:
+        _e, vals = _dialog_vals(design, inputs)
+    except Exception as ex:
+        return (False, 'Check the parameter values: %s' % ex)
+    return _validate(vals)
+
+
+def _set_status(inputs, message):
+    """Show/clear the red validation message in the dialog's status box."""
+    tb = inputs.itemById(STATUS_INPUT_ID)
+    if tb is None:
+        return
+    if message:
+        tb.formattedText = ('<div style="color:#c0392b"><b>Cannot create:</b> '
+                            '%s</div>' % message)
+    else:
+        tb.formattedText = ''
+
+
 # ===========================================================================
 # Create command
 # ===========================================================================
@@ -486,6 +531,14 @@ class CreateCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 'numDiscs', 'Number of cycloid discs', 1, MAX_DISCS, 1, 2)
             for bid, blabel, bdefault in BOOL_SPECS:
                 inputs.addBoolValueInput(bid, blabel, True, '', bdefault)
+            inputs.addBoolValueInput(
+                PREVIEW_INPUT_ID, 'Live preview', True, '', True)
+            # Read-only status line for validation messages.
+            inputs.addTextBoxCommandInput(STATUS_INPUT_ID, '', '', 2, True)
+
+            # Seed the status line from the starting values.
+            ok, msg = _dialog_validate(design, inputs)
+            _set_status(inputs, '' if ok else msg)
 
             onExec = CreateExecuteHandler()
             cmd.execute.add(onExec)
@@ -493,11 +546,41 @@ class CreateCreatedHandler(adsk.core.CommandCreatedEventHandler):
             onPrev = CreatePreviewHandler()
             cmd.executePreview.add(onPrev)
             _handlers.append(onPrev)
+            onValidate = CreateValidateHandler()
+            cmd.validateInputs.add(onValidate)
+            _handlers.append(onValidate)
+            onChanged = CreateInputChangedHandler()
+            cmd.inputChanged.add(onChanged)
+            _handlers.append(onChanged)
         except Exception:
             _log_error('CreateCreated', traceback.format_exc())
             if _ui:
                 _ui.messageBox('Create dialog failed:\n{}'
                                .format(traceback.format_exc()))
+
+
+class CreateValidateHandler(adsk.core.ValidateInputsEventHandler):
+    """Gate the OK button on validity (odd ratio, geometry)."""
+    def notify(self, args):
+        try:
+            eventArgs = adsk.core.ValidateInputsEventArgs.cast(args)
+            design = adsk.fusion.Design.cast(_app.activeProduct)
+            eventArgs.areInputsValid = _dialog_validate(design, eventArgs.inputs)[0]
+        except Exception:
+            _log_error('CreateValidate', traceback.format_exc())
+
+
+class CreateInputChangedHandler(adsk.core.InputChangedEventHandler):
+    """Update the red status message as the user edits."""
+    def notify(self, args):
+        try:
+            eventArgs = adsk.core.InputChangedEventArgs.cast(args)
+            inputs = eventArgs.inputs
+            design = adsk.fusion.Design.cast(_app.activeProduct)
+            ok, msg = _dialog_validate(design, inputs)
+            _set_status(inputs, '' if ok else msg)
+        except Exception:
+            _log_error('CreateInputChanged', traceback.format_exc())
 
 
 class CreateExecuteHandler(adsk.core.CommandEventHandler):
@@ -565,6 +648,10 @@ class CreatePreviewHandler(adsk.core.CommandEventHandler):
     def notify(self, args):
         try:
             inputs = adsk.core.CommandEventArgs.cast(args).command.commandInputs
+            # Respect the live-preview toggle (off = lighter on weak machines).
+            tog = inputs.itemById(PREVIEW_INPUT_ID)
+            if tog is not None and not tog.value:
+                return
             design = adsk.fusion.Design.cast(_app.activeProduct)
             _exprs, vals = _dialog_vals(design, inputs)
             if not _validate(vals)[0]:
@@ -616,10 +703,13 @@ class UpdateExecuteHandler(adsk.core.CommandEventHandler):
             if design is None:
                 return
             _regenerating = True
-            rebuilt = _regenerate(design, force=True)
-            if not rebuilt and _ui:
+            rebuilt, err = _regenerate(design, force=True)
+            if err and _ui:
+                _ui.messageBox(err, 'Cycloidal Disc — update failed')
+            elif not rebuilt and _ui:
                 _ui.messageBox('No cycloidal disc found to update. Create one '
-                               'first with Solid > Create > Cycloidal Disc.')
+                               'first with Solid > Create > Cycloidal Disc.',
+                               'Cycloidal Disc')
         except Exception:
             _log_error('UpdateExecute', traceback.format_exc())
             if _ui:
@@ -657,9 +747,15 @@ class CommandTerminatedHandler(adsk.core.ApplicationCommandEventHandler):
 
             _regenerating = True
             try:
-                _regenerate(design)
+                _rebuilt, err = _regenerate(design)
             finally:
                 _regenerating = False
+            # Tell the user *why* a just-changed value didn't take. Fires once
+            # per bad change (the signature is recorded so it won't repeat).
+            if err and _ui:
+                _ui.messageBox(
+                    '%s\n\nThe cycloidal disc kept its previous geometry.'
+                    % err, 'Cycloidal Disc — update skipped')
         except Exception:
             _log_error('CommandTerminated', traceback.format_exc())
 
