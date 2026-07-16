@@ -1,0 +1,13 @@
+{
+    "autodeskProduct": "Fusion",
+    "type": "addin",
+    "id": "b4d0f3a2-9c7e-4a6b-8e2f-parametriccyc01",
+    "author": "Open source",
+    "description": {
+        "": "Adds a parametric Cycloidal Disc custom feature that lives in the timeline and recomputes automatically when its driving user parameters change."
+    },
+    "version": "0.6.0",
+    "runOnStartup": true,
+    "supportedOS": "windows|mac",
+    "editEnabled": false
+}

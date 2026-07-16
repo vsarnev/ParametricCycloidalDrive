@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Fusion
+*.f3d
+*.f3z
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local test render (regenerate with test_cycloid.py)
+/cycloid_preview.png
