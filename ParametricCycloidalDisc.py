@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.7.1)
+Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.7.2)
 =============================================================
 
 Creates a cycloidal-drive disc that updates automatically when its driving
@@ -8,7 +8,7 @@ user parameters change.
 
 The cycloid math lives in cycloid.py.
 
-Units: Fusion internal length unit is the centimetre; every value below is cm.
+Units: Fusion internal length unit is the centimeter; every value below is cm.
 License: MIT.
 """
 
@@ -79,18 +79,6 @@ BOOL_SPECS = [
 ]
 PART_DISC, PART_PINS, PART_ROLLERS = 'disc', 'pins', 'rollers'
 
-
-# ===========================================================================
-# Logging
-# ===========================================================================
-def _log_error(context, exc_text):
-    try:
-        with open(os.path.join(_HERE, 'cycloid_last_error.log'), 'w') as f:
-            f.write('[{}]\n{}\n'.format(context, exc_text))
-    except Exception:
-        pass
-
-
 # ===========================================================================
 # Expression evaluation
 # ===========================================================================
@@ -160,24 +148,22 @@ def build_disc_body(comp, vals, disc_index=0, num_discs=1):
     positions (translated with the disc centre but NOT clocked), so every disc's
     holes stay aligned with the single set of output rollers.
     """
+    clearance = vals.get('clearance', 0.0)
+
     gearRatio = vals['gearRatio']; E = vals['eccentricity']
     ringPinDia = vals['ringPinDia']; outerDia = vals['outerDia']
     thickness = vals['thickness']; rollerPitchDia = vals['rollerPitchDia']
     numRollers = int(round(vals['numRollers']))
-    centerBoreDia = vals['centerBoreDia']
+    centerBoreDia = vals['centerBoreDia'] + 2.0 * clearance
     discGap = vals.get('discGap', 0.0)
     # Output hole = roller/bearing OD plus orbit clearance (E on every side).
-    rollerHoleDia = vals['rollerBearingOD'] + 2.0 * E
+    rollerHoleDia = vals['rollerBearingOD'] + 2.0 * (E + clearance)
 
     N = int(round(gearRatio)) + 1
     lobes = N - 1
     Rr = ringPinDia / 2.0
     R = outerDia / 2.0
 
-    # Mesh clearance for printed fit: generate the profile as if the pins were
-    # `clearance` larger, so the real (smaller) pins run with that gap. The
-    # physical ring-pin bodies still use the true Rr.
-    clearance = vals.get('clearance', 0.0)
     Rr_prof = Rr + clearance
 
     ppl = max(3, int(round(vals['pointsPerLobe'])))
@@ -431,7 +417,6 @@ def _regenerate(design, force=False):
                     _swap_body(feat, body)
     except Exception as e:
         _last_signature = sig
-        _log_error('regenerate', traceback.format_exc())
         return (False, 'Cycloidal disc rebuild failed: %s'
                 % (str(e) or type(e).__name__))
 
@@ -539,7 +524,6 @@ class CreateCreatedHandler(adsk.core.CommandCreatedEventHandler):
             cmd.inputChanged.add(onChanged)
             _handlers.append(onChanged)
         except Exception:
-            _log_error('CreateCreated', traceback.format_exc())
             if _ui:
                 _ui.messageBox('Create dialog failed:\n{}'
                                .format(traceback.format_exc()))
@@ -553,8 +537,7 @@ class CreateValidateHandler(adsk.core.ValidateInputsEventHandler):
             design = adsk.fusion.Design.cast(_app.activeProduct)
             eventArgs.areInputsValid = _dialog_validate(design, eventArgs.inputs)[0]
         except Exception:
-            _log_error('CreateValidate', traceback.format_exc())
-
+            pass
 
 class CreateInputChangedHandler(adsk.core.InputChangedEventHandler):
     """Update the red status message as the user edits."""
@@ -566,7 +549,7 @@ class CreateInputChangedHandler(adsk.core.InputChangedEventHandler):
             ok, msg = _dialog_validate(design, inputs)
             _set_status(inputs, '' if ok else msg)
         except Exception:
-            _log_error('CreateInputChanged', traceback.format_exc())
+            pass
 
 
 class CreateExecuteHandler(adsk.core.CommandEventHandler):
@@ -621,7 +604,6 @@ class CreateExecuteHandler(adsk.core.CommandEventHandler):
 
             _last_signature = _signature(vals)
         except Exception:
-            _log_error('CreateExecute', traceback.format_exc())
             if _ui:
                 _ui.messageBox('Could not create cycloidal disc:\n{}'
                                .format(traceback.format_exc()))
@@ -664,7 +646,7 @@ class CreatePreviewHandler(adsk.core.CommandEventHandler):
             # Leave isValidResult = False so Fusion discards this and runs
             # execute (which builds the real, named components) on OK.
         except Exception:
-            _log_error('CreatePreview', traceback.format_exc())
+            pass
 
 
 # ===========================================================================
@@ -678,7 +660,7 @@ class UpdateCreatedHandler(adsk.core.CommandCreatedEventHandler):
             cmd.execute.add(onExec)
             _handlers.append(onExec)
         except Exception:
-            _log_error('UpdateCreated', traceback.format_exc())
+            pass
 
 
 class UpdateExecuteHandler(adsk.core.CommandEventHandler):
@@ -697,7 +679,6 @@ class UpdateExecuteHandler(adsk.core.CommandEventHandler):
                                'first with Solid > Create > Cycloidal Disc.',
                                'Cycloidal Disc')
         except Exception:
-            _log_error('UpdateExecute', traceback.format_exc())
             if _ui:
                 _ui.messageBox('Update failed:\n{}'.format(traceback.format_exc()))
         finally:
@@ -743,7 +724,7 @@ class CommandTerminatedHandler(adsk.core.ApplicationCommandEventHandler):
                     '%s\n\nThe cycloidal disc kept its previous geometry.'
                     % err, 'Cycloidal Disc — update skipped')
         except Exception:
-            _log_error('CommandTerminated', traceback.format_exc())
+            pass
 
 
 # ===========================================================================
@@ -790,7 +771,6 @@ def run(context):
                 # Prime the signature so a reload doesn't force a rebuild.
                 _last_signature = _signature(_eval_all(design, _cached_exprs))
     except Exception:
-        _log_error('run', traceback.format_exc())
         if _ui:
             _ui.messageBox('Add-in start failed:\n{}'.format(traceback.format_exc()))
 
@@ -809,6 +789,5 @@ def stop(context):
                 d.deleteMe()
         _handlers = []
     except Exception:
-        _log_error('stop', traceback.format_exc())
         if _ui:
             _ui.messageBox('Add-in stop failed:\n{}'.format(traceback.format_exc()))
