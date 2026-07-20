@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.1
+- Create dialog flattened to a **single page** of collapsible groups (tabs
+  removed).
+- Fixed a `'NoneType' … 'expression'` error when collapsing a group or opening
+  the dialog: the validator no longer trips on inputs that aren't reachable yet.
+
+## 0.8.0
+- **Outer housing ring** (optional part). Its bore is auto-sized to clear the
+  disc's maximum motion envelope (`R − Rr + 2E`) plus clearance; its wall wraps
+  the ring pins by `housingWall`.
+- **Tabbed, grouped create dialog** with a labelled diagram image per tab
+  (placeholder PNGs in `resources/diagram/`), in the style of Fusion's own tools.
+- **Fusion-native logging** via `Application.log()` to the Text Commands console
+  (lifecycle, rebuilds, and errors with tracebacks); no more log file.
+- Refactored for readability: data-driven dialog layout, shared part-builder
+  registry, consolidated geometry helpers.
+
+## 0.7.2
+- New default parameter values (15:1, 2 mm ecc, 100 mm pitch, …).
+- Print `clearance` now also loosens the centre bore and output holes, not just
+  the mesh profile.
+- Removed the file-based error log.
+
 ## 0.7.0
 - **Explicit failure messages.** The create dialog now disables OK and shows a
   red reason (odd-ratio / geometry) as you type; auto-update and the manual

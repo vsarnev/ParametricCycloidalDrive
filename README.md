@@ -67,31 +67,32 @@ document. Defaults were chosen to match a typical cycloidal-reducer parameter se
 
 | Driver              | Default expression (links to)                 | Fallback | Meaning |
 |---------------------|-----------------------------------------------|----------|---------|
-| `gearRatio`         | `Gear_Ratio`                                  | `9`      | Reduction N:1 (**must be odd**). Lobes = ratio; ring pins = ratio + 1 |
-| `eccentricity`      | `Eccentricity`                                | `1.5 mm` | Disc-centre offset `E` |
-| `clearance`         | `Cycloid_Clearance`                           | `0 mm`   | Mesh clearance for printed fit (inflates effective pin radius; disc mean dia shrinks by 2× this). Try 0.1–0.3 mm |
-| `ringPinDia`        | `Ring_Pin_Dia`                                | `7.2 mm` | Outer-ring lobe (pin) diameter; `Rr = dia/2` |
-| `outerDia`          | `Cycloid_Outer_Diameter`                      | `81.6 mm`| **Ring-pin pitch diameter** (circle through the pin *centres*). `R = this/2` |
+| `gearRatio`         | `Gear_Ratio`                                  | `15`     | Reduction N:1 (**must be odd**). Lobes = ratio; ring pins = ratio + 1 |
+| `eccentricity`      | `Eccentricity`                                | `2 mm`   | Disc-centre offset `E` |
+| `clearance`         | `Cycloid_Clearance`                           | `0 mm`   | Print clearance applied to **all disc walls** — mesh profile, centre bore and output holes. Try 0.1–0.3 mm |
+| `ringPinDia`        | `Ring_Pin_Dia`                                | `10 mm`  | Outer-ring lobe (pin) diameter; `Rr = dia/2` |
+| `outerDia`          | `Cycloid_Outer_Diameter`                      | `100 mm` | **Ring-pin pitch diameter** (circle through the pin *centres*). `R = this/2` |
 | `thickness`         | `Disc_Thickness`                              | `10 mm`  | Extrusion depth |
-| `rollerPitchDia`    | `Cycloid_Roller_Dia`                          | `42 mm`  | Pitch circle of the output-pin holes |
+| `rollerPitchDia`    | `Cycloid_Roller_Dia`                          | `50 mm`  | Pitch circle of the output-pin holes |
 | `numRollers`        | `Num_Rollers`                                 | `6`      | Number of output-pin holes / rollers |
-| `rollerBearingOD`   | `Roller_Bearing_Dia_Outer`                    | `10 mm`  | Output roller (or roller-bearing) OD. **Hole dia is derived = this + 2·E** |
-| `centerBoreDia`     | `Cam_Support_Bearing_Dia_Outer`               | `22 mm`  | Central eccentric-bearing bore |
+| `rollerBearingOD`   | `Roller_Bearing_Dia_Outer`                    | `10 mm`  | Output roller (or roller-bearing) OD. **Hole dia is derived = this + 2·(E + clearance)** |
+| `centerBoreDia`     | `Cam_Support_Bearing_Dia_Outer`               | `25 mm`  | Central eccentric-bearing bore |
 | `discGap`           | `1 mm`                                        | `1 mm`   | Axial gap between stacked discs |
-| `pointsPerLobe`     | `12`                                          | `12`     | Spline points per lobe (total = this × lobes). 12 is smooth & fast |
+| `housingWall`       | `Housing_Wall`                                | `5 mm`   | Wall thickness of the optional outer housing ring, outside the ring pins |
+| `pointsPerLobe`     | `10`                                          | `10`     | Spline points per lobe (total = this × lobes) |
 
-Plus a **Number of cycloid discs** spinner (1–6), the two part checkboxes, and a
-**Live preview** toggle. The dialog shows a live viewport preview that updates as
-you change values (uncheck **Live preview** to disable it on weaker machines),
-and an invalid entry disables OK with a red message explaining why. When a
-parameter change can't be applied to an existing disc, a message says why rather
-than failing silently.
+The create dialog is a single page of **collapsible groups** with a labelled
+**diagram** on top (the diagram PNG lives in
+[`resources/diagram/`](resources/diagram) — replace it with your own). It also
+has a **Number of cycloid discs** spinner (1–6), three part checkboxes, and a
+**Live preview** toggle (uncheck to disable the preview on weaker machines). An
+invalid entry disables OK with a red message explaining why; when a live
+parameter change can't be applied, a dialog says why rather than failing silently.
 
-Two checkboxes on the dialog — **Also generate ring pins** and **Also generate
-output rollers** — build those parts as their own components (see below). The
-output-hole diameter is no longer a field you set: it's computed as
-`rollerBearingOD + 2·E`, so the roller always gets exactly `E` of orbit clearance
-on every side.
+Three checkboxes — **Also generate ring pins**, **output rollers**, and **outer
+housing** — build those parts as their own components (see below). The output-hole
+diameter is not a field you set: it's computed as `rollerBearingOD + 2·(E +
+clearance)`, so the roller always gets its orbit clearance automatically.
 
 > **`outerDia` is the ring-pin PITCH diameter** — the circle the pin *centres*
 > sit on — not the disc's outer size. The disc profile is generated to mesh
@@ -105,7 +106,7 @@ on every side.
 
 ## Generated parts
 
-Ticking the checkboxes builds up to three components, each its own base feature
+Ticking the checkboxes builds up to four components, each its own base feature
 that auto-updates with your parameters:
 
 * **Cycloidal Disc** — the disc, offset by `E` into its orbit position.
@@ -116,12 +117,26 @@ that auto-updates with your parameters:
   `rollerBearingOD` on the output pitch circle, centred on the **origin** (they
   belong to the output flange). The disc's holes ride over these with `E`
   clearance.
+* **Housing Ring** (optional) — an outer ring (annulus). Its **bore is
+  auto-sized to clear the disc's maximum motion envelope** — `R − Rr + 2E`, the
+  exact farthest the disc reaches from the axis — plus the print clearance. Its
+  outer wall wraps the ring pins (`R + Rr`) by `housingWall`. So the ring pins
+  protrude from the wall into the bore to mesh, while the disc never touches the
+  housing.
 
-Both the ring pins and output rollers are automatically sized to **span the full
-disc stack** (`n · thickness + (n−1) · gap`), so they pass through every disc.
+The ring pins, output rollers and housing are all automatically sized to **span
+the full disc stack** (`n · thickness + (n−1) · gap`), so they pass through every
+disc.
 
-To add or remove pins/rollers after the fact, delete the disc and re-run Create
-with different checkboxes.
+To add or remove parts after the fact, delete the disc and re-run Create with
+different checkboxes.
+
+## Logging
+
+The add-in logs lifecycle events, rebuilds and errors (with tracebacks) to
+Fusion's own log via `Application.log()` — open **Text Commands** (right-click the
+data panel area, or the `⌄` at the bottom) to see them. Nothing is written to a
+separate file.
 
 ## 3D printing
 
