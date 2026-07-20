@@ -2,15 +2,10 @@
 cycloid.py
 ==========
 
-Pure-Python geometry generator for a cycloidal-drive disc profile.
+Geometry generator for a cycloidal-drive disc profile.
 
 This module has **no third-party dependencies** (standard-library ``math`` only)
 so it can be imported unchanged inside Autodesk Fusion's bundled CPython.
-
-All lengths returned by this module are in the *same unit you feed in*.
-The Fusion add-in works in centimetres internally (Fusion's internal unit),
-but this module is unit-agnostic: give it millimetres and you get millimetres
-back.
 
 Coordinate system
 -----------------
@@ -31,8 +26,7 @@ The generated disc has ``N - 1`` lobes, which equals the drive's reduction
 ratio for a fixed-ring single-stage cycloidal reducer.
 
 Reference for the parametric form:
-    Omar / "How to design a cycloidal drive" derivation, matching the output
-    of the woodenCaliper/CycloidalDrive Fusion script.
+    Omar / "How to design a cycloidal drive" derivation.
 """
 
 import math
@@ -71,7 +65,7 @@ def _point(t, R, Rr, E, N):
     return (x, y)
 
 
-def profile_points(R, Rr, E, N, num_points=1500):
+def profile_points(R, Rr, E, N, num_points=10):
     """Return a list of ``num_points`` (x, y) tuples tracing the disc profile.
 
     The list does **not** repeat the first point at the end; feed it to a
@@ -96,7 +90,7 @@ def profile_points(R, Rr, E, N, num_points=1500):
     return pts
 
 
-def max_radius(R, Rr, E, N, num_points=2000):
+def max_radius(R, Rr, E, N, num_points=10):
     """Maximum radial distance of the profile from the disc centre.
 
     Used to size the disc so its outer diameter matches a target.

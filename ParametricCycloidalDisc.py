@@ -1,36 +1,23 @@
 # -*- coding: utf-8 -*-
 """
-Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.7)
+Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.7.1)
 =============================================================
 
-Creates a cycloidal-drive disc that **updates automatically when its driving
-user parameters change** -- no button to press, no script to re-run.
+Creates a cycloidal-drive disc that updates automatically when its driving
+user parameters change.
 
-Design note (why v0.2 does NOT use a Custom Feature)
-----------------------------------------------------
-v0.1 used the Custom Features API. That failed: Fusion runs a custom feature's
-``customFeatureCompute`` event in a restricted sandbox that does **not** allow
-creating sketches/extrudes, and a splined disc can't be built as a temporary
-B-Rep body without them (``TemporaryBRepManager`` has no spline-extrude). So the
-disc is now a plain **base feature**, and the rebuild is driven from a
-``commandTerminated`` handler -- i.e. in normal command context, where creating
-geometry is always allowed. On every command we cheaply re-evaluate the driving
-expressions; if any value changed, we regenerate the body with
-``BaseFeature.updateBody`` (which preserves body identity, so downstream
-references/joints survive). A manual **Update Cycloidal Disc** button does the
-same thing on demand, as a guaranteed fallback.
-
-The cycloid math lives in ``cycloid.py`` (pure standard-library Python).
+The cycloid math lives in cycloid.py.
 
 Units: Fusion internal length unit is the centimetre; every value below is cm.
 License: MIT.
 """
 
-import os
-import sys
-import re
 import math
+import os
+import re
+import sys
 import traceback
+
 import adsk.core
 import adsk.fusion
 
@@ -38,7 +25,6 @@ _HERE = os.path.dirname(os.path.realpath(__file__))
 if _HERE not in sys.path:
     sys.path.append(_HERE)
 import cycloid  # noqa: E402
-
 
 # ---------------------------------------------------------------------------
 # Globals
@@ -68,18 +54,18 @@ STATUS_INPUT_ID = 'statusMsg'
 
 # key, label, unit ('' == unit-less), default preferred expression, fallback
 PARAM_SPECS = [
-    ('gearRatio',      'Gear ratio (N:1)',        '',   'Gear_Ratio',                       '9'),
-    ('eccentricity',   'Eccentricity',            'mm', 'Eccentricity',                     '1.5 mm'),
+    ('gearRatio',      'Gear ratio (N:1)',        '',   'Gear_Ratio',                       '15'),
+    ('eccentricity',   'Eccentricity',            'mm', 'Eccentricity',                     '2 mm'),
     ('clearance',      'Mesh clearance (print)',  'mm', 'Cycloid_Clearance',                '0 mm'),
-    ('ringPinDia',     'Ring pin diameter',       'mm', 'Ring_Pin_Dia',                     '7.2 mm'),
-    ('outerDia',       'Ring-pin pitch dia',      'mm', 'Cycloid_Outer_Diameter',           '81.6 mm'),
+    ('ringPinDia',     'Ring pin diameter',       'mm', 'Ring_Pin_Dia',                     '10 mm'),
+    ('outerDia',       'Ring-pin pitch dia',      'mm', 'Cycloid_Outer_Diameter',           '100 mm'),
     ('thickness',      'Disc thickness',          'mm', 'Disc_Thickness',                   '10 mm'),
-    ('rollerPitchDia', 'Output-hole pitch dia',   'mm', 'Cycloid_Roller_Dia',               '42 mm'),
+    ('rollerPitchDia', 'Output-hole pitch dia',   'mm', 'Cycloid_Roller_Dia',               '50 mm'),
     ('numRollers',     'Output hole count',       '',   'Num_Rollers',                      '6'),
     ('rollerBearingOD','Output roller/bearing OD', 'mm', 'Roller_Bearing_Dia_Outer',        '10 mm'),
-    ('centerBoreDia',  'Centre bore diameter',    'mm', 'Cam_Support_Bearing_Dia_Outer',    '22 mm'),
+    ('centerBoreDia',  'Centre bore diameter',    'mm', 'Cam_Support_Bearing_Dia_Outer',    '25 mm'),
     ('discGap',        'Gap between discs',       'mm', '1 mm',                             '1 mm'),
-    ('pointsPerLobe',  'Points per lobe',         '',   '12',                               '12'),
+    ('pointsPerLobe',  'Points per lobe',         '',   '10',                               '10'),
 ]
 _KEYS = [s[0] for s in PARAM_SPECS]
 _UNIT_OF = {s[0]: s[2] for s in PARAM_SPECS}
