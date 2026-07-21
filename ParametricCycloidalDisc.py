@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.8.2)
+Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.8.3)
 ==============================================================
 
 Generates a cycloidal-drive disc (optionally a balanced stack, plus ring pins,
@@ -37,9 +37,8 @@ _last_signature = None       # last-built driver values, to detect real changes
 _cached_exprs = None         # {key: expression} for the current disc
 
 CREATE_CMD_ID = 'cmdCreateCycloidalDisc'
-UPDATE_CMD_ID = 'cmdUpdateCycloidalDisc'
 PANEL_ID = 'SolidCreatePanel'
-RES_FOLDER = 'resources/CycloidalDisc'
+RES_FOLDER = 'resources/icons'
 
 ATTR_GROUP = 'cycloidDisc'
 ATTR_PART = 'part'
@@ -467,7 +466,7 @@ def _add_body_component(root, name, body, part):
 # ===========================================================================
 # Single-page layout: a diagram image on top, then collapsible groups.
 # Items are param keys, checkbox ids, DISCS_INPUT_ID or PREVIEW_INPUT_ID.
-DIAGRAM_IMAGE = 'resources/diagram/cycloid.png'
+DIAGRAM_IMAGE = 'resources/diagram/cycloid_diagram_small.png'
 DIALOG_GROUPS = [
     ('grpReduction', 'Reduction & profile',
         ['gearRatio', 'eccentricity', 'clearance', 'pointsPerLobe']),
@@ -678,38 +677,6 @@ class CreatePreviewHandler(adsk.core.CommandEventHandler):
             _log_exc('CreatePreview')
 
 
-class UpdateCreatedHandler(adsk.core.CommandCreatedEventHandler):
-    def notify(self, args):
-        try:
-            handler = UpdateExecuteHandler()
-            adsk.core.Command.cast(args.command).execute.add(handler)
-            _handlers.append(handler)
-        except Exception:
-            _log_exc('UpdateCreated')
-
-
-class UpdateExecuteHandler(adsk.core.CommandEventHandler):
-    def notify(self, args):
-        global _regenerating
-        try:
-            design = adsk.fusion.Design.cast(_app.activeProduct)
-            if design is None:
-                return
-            _regenerating = True
-            rebuilt, err = _regenerate(design, force=True)
-            if err and _ui:
-                _ui.messageBox(err, 'Cycloidal Disc — update failed')
-            elif not rebuilt and _ui:
-                _ui.messageBox('No cycloidal disc found to update. Create one first '
-                               'with Solid > Create > Cycloidal Disc.', 'Cycloidal Disc')
-        except Exception:
-            _log_exc('UpdateExecute')
-            if _ui:
-                _ui.messageBox('Update failed:\n%s' % traceback.format_exc())
-        finally:
-            _regenerating = False
-
-
 class CommandTerminatedHandler(adsk.core.ApplicationCommandEventHandler):
     """Auto-update: after any command, rebuild if a driving value changed."""
     def notify(self, args):
@@ -768,9 +735,6 @@ def run(context):
         _add_button(cmd_defs, CREATE_CMD_ID, 'Cycloidal Disc',
                     'Create a parametric cycloidal drive that auto-updates from '
                     'your user parameters.', CreateCreatedHandler(), True)
-        _add_button(cmd_defs, UPDATE_CMD_ID, 'Update Cycloidal Disc',
-                    'Rebuild the cycloidal drive from the current parameter values.',
-                    UpdateCreatedHandler(), False)
 
         onTerm = CommandTerminatedHandler()
         _ui.commandTerminated.add(onTerm)
@@ -794,14 +758,13 @@ def stop(context):
     global _handlers
     try:
         panel = _ui.allToolbarPanels.itemById(PANEL_ID)
-        for cid in (CREATE_CMD_ID, UPDATE_CMD_ID):
-            if panel:
-                ctrl = panel.controls.itemById(cid)
-                if ctrl:
-                    ctrl.deleteMe()
-            d = _ui.commandDefinitions.itemById(cid)
-            if d:
-                d.deleteMe()
+        if panel:
+            ctrl = panel.controls.itemById(CREATE_CMD_ID)
+            if ctrl:
+                ctrl.deleteMe()
+        d = _ui.commandDefinitions.itemById(CREATE_CMD_ID)
+        if d:
+            d.deleteMe()
         _handlers = []
         _log('add-in stopped', 'info')
     except Exception:

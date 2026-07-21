@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3
+- Removed the manual **Update Cycloidal Disc** button — the drive already
+  rebuilds itself automatically when a driving parameter changes.
+
 ## 0.8.2
 - Create dialog now sets a **minimum (and initial) size** so it can't shrink
   below the diagram (`setDialogMinimumSize` / `setDialogInitialSize`).
