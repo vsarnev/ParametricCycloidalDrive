@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+- Create dialog now sets a **minimum (and initial) size** so it can't shrink
+  below the diagram (`setDialogMinimumSize` / `setDialogInitialSize`).
+
 ## 0.8.1
 - Create dialog flattened to a **single page** of collapsible groups (tabs
   removed).

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.8.1)
+Parametric Cycloidal Disc  --  Autodesk Fusion add-in  (v0.8.2)
 ==============================================================
 
 Generates a cycloidal-drive disc (optionally a balanced stack, plus ring pins,
@@ -50,6 +50,11 @@ MAX_DISCS = 6
 PREVIEW_INPUT_ID = 'enablePreview'
 STATUS_INPUT_ID = 'statusMsg'
 DISCS_INPUT_ID = 'numDiscs'
+
+# Command-dialog sizing (pixels). Minimum stops it shrinking below the diagram;
+# initial only applies the first time (Fusion then remembers user resizes).
+DIALOG_MIN_W, DIALOG_MIN_H = 360, 380
+DIALOG_INIT_W, DIALOG_INIT_H = 360, 680
 
 PART_DISC, PART_PINS, PART_ROLLERS, PART_HOUSING = 'disc', 'pins', 'rollers', 'housing'
 
@@ -549,6 +554,11 @@ class CreateCreatedHandler(adsk.core.CommandCreatedEventHandler):
             cmd = adsk.core.Command.cast(args.command)
             design = adsk.fusion.Design.cast(_app.activeProduct)
             _build_dialog(cmd, design)
+            try:
+                cmd.setDialogMinimumSize(DIALOG_MIN_W, DIALOG_MIN_H)
+                cmd.setDialogInitialSize(DIALOG_INIT_W, DIALOG_INIT_H)
+            except Exception:
+                _log('dialog sizing not applied', 'warning')
             ok, msg = _dialog_validate(design, cmd.commandInputs)
             _set_status(cmd.commandInputs, '' if ok else msg)
 
