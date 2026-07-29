@@ -1,4 +1,4 @@
-# Parametric Cycloidal Disc — Fusion Add-in
+# Parametric Cycloidal Disc - Fusion Addon
  
 ## What it is
  
